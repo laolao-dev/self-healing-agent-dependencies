@@ -1,44 +1,46 @@
-# Agent dependency regression experiments
+# self-healing-agent-dependencies
 
-## FINAL ARCHIVE RELEASE — v0.1.0
+Experiments on detecting agent workflow regressions caused by MCP tool schema and description drift, using recorded baseline traces to select minimal regression suites.
 
-This is the final archive of the currently completed public scope, dated 2026-10-14. It does not imply future maintenance, production maturity, commercial validation, or renewed development.
+**Status:** Experimental, not maintained
 
-V1 bounded minimum loop, V2 workflow validation tools and V3 public comparison modules are preserved. Description mutation repair = INCONCLUSIVE. Market Pull = NOT PROVEN. Buyer / Pilot / WTP = 0. Historical technical PASS results do not establish a validated commercial product or arbitrary automated repair.
+## Why
 
-See CHANGELOG.md, RELEASE_NOTES.md, RELEASE_ASSETS.md, PUBLIC_FILE_MANIFEST.json and SHA256SUMS for release scope, validation and integrity records.
+When an upstream MCP tool changes its parameter schema or natural-language description, ordinary unit tests often stay green while agent tool selection silently degrades. Re-running an entire end-to-end agent evaluation suite on every tool update is slow and expensive. This repository explores whether tool-call lineage from baseline traces can isolate only the affected evaluations (`v1`–`v3`) and where automated rollback/repair breaks down.
 
-A small research snapshot exploring how tool description and schema changes affect agent workflows, and whether baseline traces can select a smaller regression suite.
+## Quickstart
 
-## Included
-
-- V1: four synthetic workflows, two using a real MCP stdio tool. A description mutation preserves ordinary code tests while breaking two behavior checks. A prescribed description rollback restores them.
-- V2: 24 filesystem cases on the real Deep Agents graph, using a deterministic replay model; three controlled interface mutations and trace-based selection.
-- V3: portable stochastic comparison/selection library and its tests, plus a historical result summary. The original provenance-bound local-model driver is excluded because it depends on private paths and artifacts.
-
-## Run
-
-Python 3.12 or newer. Use a disposable virtual environment.
+Requires Python 3.12+. Use a fresh virtual environment from the repository root:
 
 ```sh
 python -m venv .venv
-# Activate .venv using your shell's usual command.
+# Activate .venv for your shell (e.g. .\.venv\Scripts\Activate.ps1 on PowerShell or source .venv/bin/activate)
 python -m pip install -r requirements-v1.txt
 python v1/run_experiment.py
+python -m pytest v1/tests -q
+
 python -m pip install -r requirements-v2-v3.txt
 python v2/smoke.py
-python -m pytest v2/tests -q
-python -m pytest v3/tests -q
+python -m pytest v2/tests v3/tests -q
 ```
 
-V1 creates synthetic reports in `v1/artifacts`. Optional `--abl-root PATH` invokes an independently installed ABL CLI; ABL is neither modified nor bundled. Without that option, ABL verification is explicitly NOT_RUN. V2's smoke exercises real tool dispatch without paid inference. The legacy V2 full driver also needs separate Deep Agents and ABL checkouts; the portable smoke is the supported shortest path.
+All commands above run locally with deterministic fixtures (`0` paid API calls; `11` unit tests total across `v1`–`v3`).
 
-## Evidence and limits
+## Findings
 
-Historical V1 and V2 results were PASS in their original bounded experiments. V3 was PASS_WITH_REPAIR_INCONCLUSIVE. Those are historical results, not a new live-model acceptance test. See `evidence/historical-summary.json` and `VALIDATION.md` for this publication's checks.
+Summary metrics and per-stage boundaries are recorded in [evidence/historical-summary.json](evidence/historical-summary.json) and [VALIDATION.md](VALIDATION.md):
 
-Repair effectiveness has not been comprehensively demonstrated, especially for stochastic description mutations. V1's router is deterministic and the repair is prescribed. One corpus and controlled mutations cannot establish reliability on arbitrary tools or production agents. V3 live inference was not rerun for publication. Transitive dependencies are not fully locked. No upstream implementation is bundled.
+- **V1 (local MCP stdio loop, 4 workflows):** Mutating `mcp.support.lookup_ticket`'s description leaves unit tests passing while breaking `2/4` behavior checks; trace-based selection (`selection_source = "baseline observed tool_calls"`) selects the exact `2` affected workflows with `0` manual dependency annotations, and prescribed description rollback restores `4/4`.
+- **V2 (Deep Agents graph replay, 24 filesystem cases, 3 interface mutations):** Trace-indexed selection cut median suite runtime by **`73.3%`** (`115.9 ms → 31.0 ms`) at **`1.0` precision and `1.0` regression recall** across the three controlled mutations.
+- **V3 (stochastic tool-selection comparison):** Dependency localization reached `1.0` precision/recall across `180` recorded evaluations (`120` true positives, `60` true negatives), **but automated repair on semantic description narrowing was `INCONCLUSIVE`** (`status = "PASS_WITH_REPAIR_INCONCLUSIVE"`).
 
-Original research files have no newly granted redistribution license; see RIGHTS.md. This is an experimental research asset, with questions and bug reports welcome in [Issues](https://github.com/laolao-dev/self-healing-agent-dependencies/issues).
+## Limitations
 
-中文：工具依赖变更与行为回归的小型实验；不代表成熟自动修复产品。
+- **Not an automated repair tool:** V1's rollback is prescribed, and V3's stochastic description-mutation repair was inconclusive; this repository does not provide general self-healing for arbitrary tool drift.
+- **Controlled replay & small scope:** V1 and V2 use deterministic routers/replay models rather than live frontier LLMs, covering 4 synthetic workflows (V1) and 4 filesystem tools under 3 controlled mutations (V2/V3).
+- **Excluded local-model driver:** V3 includes the portable stochastic comparison/selection module (`v3/src/stochastic_validation.py`) and historical summary, without the machine-specific local-model runner.
+- **Unmaintained research archive:** Released as a completed experimental record (`v0.1.0`); dependencies in `requirements-*.txt` are not actively updated.
+
+## License
+
+No license yet (see [RIGHTS.md](RIGHTS.md)).
